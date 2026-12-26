@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.bash_history*
+*.history
+*.history.*
+result*
+review.jsonl
+selection.txt
+damage.json
+spans.json
