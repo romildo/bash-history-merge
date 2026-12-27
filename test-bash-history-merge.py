@@ -53,6 +53,26 @@ class Tests(unittest.TestCase):
         self.assertEqual(self.h.stat().st_ino,old.st_ino)
         self.assertEqual(len(list(self.d.glob('history file.20*'))),1)
 
+    def test_read_only_history(self):
+        self.h.write_bytes(RAW)
+        self.h.chmod(0o400)
+        before = self.h.stat()
+        self.compact('--backup', ok=False)
+        self.assertEqual(self.h.stat().st_ino, before.st_ino)
+        self.assertEqual(self.h.stat().st_mode, before.st_mode)
+        self.assertEqual(self.h.read_bytes(), RAW)
+        self.assertFalse(list(self.d.glob('history file.20*')))
+
+    def test_cli(self):
+        self.assertEqual(self.run_cli('--version').strip(), b'bash-history-merge 0.1.0-dev')
+        self.run_cli('check', '--output', 'invalid', self.h, ok=False)
+        self.run_cli('merge', self.h, ok=False)
+        self.run_cli('bash-init', '--help')
+        self.assertFalse((self.d / 'invalid').exists())
+        self.h.write_bytes(b'#1700000001\n' + b'line\n' * 11)
+        self.assertIn(b'1 distinct', self.run_cli('check', self.h))
+        self.assertIn(b'0 distinct', self.run_cli('check', '--max-lines=10', self.h))
+
     def test_reject(self):
         for data in [b'legacy\n'+RAW, RAW+b'#123x\n', RAW+b'bad\0\n', RAW[:-1],
                      RAW+b'#1700000005\n', RAW+b'X\n'*101]:
@@ -83,7 +103,7 @@ class Tests(unittest.TestCase):
     def shell(self, existing=False):
         # Instrument the function body without replacing the installed trap.
         hooks = self.run_cli('bash-init')
-        signature = b'__jrm_history_exit() {'
+        signature = b'__bhm_history_exit() {'
         self.assertEqual(hooks.count(signature), 1)
         (self.d/'hooks').write_bytes(hooks.replace(
             signature, signature + b'\n    printf __BHM_EXIT__ >&2'))
@@ -121,8 +141,8 @@ declare -p PROMPT_COMMAND >> "trap.$BASHPID"
         # A leading space excludes this bootstrap command from the fixture.
         self.prompt(p, b' source ./rc')
         state = (self.d / f'trap.{p.pid}').read_text()
-        self.assertIn('touch kept' if existing else '__jrm_history_exit', state)
-        self.assertEqual(state.count('__jrm_history_flush'), 1, state)
+        self.assertIn('touch kept' if existing else '__bhm_history_exit', state)
+        self.assertEqual(state.count('__bhm_history_flush'), 1, state)
         self.assertIn('true', state)
         self.assertEqual(os.getsid(p.pid), p.pid, "Bash must have its own session")
         return p
