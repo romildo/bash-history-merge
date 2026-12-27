@@ -40,6 +40,7 @@ stdenvNoCC.mkDerivation {
 
   meta = {
     description = "Recover and compact timestamped Bash history on Linux";
+    homepage = "https://github.com/romildo/bash-history-merge";
     license = lib.licenses.mit;
     mainProgram = "bash-history-merge";
     platforms = lib.platforms.linux;
